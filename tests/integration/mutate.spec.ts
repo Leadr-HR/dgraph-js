@@ -1,85 +1,96 @@
-import * as dgraph from "../../src";
+/*
+ * SPDX-FileCopyrightText: © Hypermode Inc. <hello@hypermode.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-import { setSchema, setup } from "../helper";
+import * as dgraph from '../../src'
 
-const data = ["200", "300", "400"];
+import { setSchema, setup } from '../helper'
 
-describe("mutate", () => {
-    it("should insert 3Quads", async () => {
-        const client = await setup();
-        await setSchema(client, "name: string @index(fulltext) .");
+const data = ['200', '300', '400']
 
-        const uids: string[] = [];
-        let txn = client.newTxn();
-        try {
-            for (const datum of data) {
-                const nquad = new dgraph.NQuad();
-                nquad.setSubject(`_:${datum}`);
-                nquad.setPredicate("name");
+describe('mutate', () => {
+  it('should insert 3Quads', async () => {
+    const client = await setup()
+    await setSchema(client, 'name: string @index(fulltext) .')
 
-                const ov = new dgraph.Value();
-                ov.setStrVal(`ok ${datum}`);
-                nquad.setObjectValue(ov);
+    const uids: string[] = []
+    let txn = client.newTxn()
+    try {
+      for (const datum of data) {
+        const nquad = new dgraph.NQuad()
+        nquad.setSubject(`_:${datum}`)
+        nquad.setPredicate('name')
 
-                const mu = new dgraph.Mutation();
-                mu.addSet(nquad);
+        const ov = new dgraph.Value()
+        ov.setStrVal(`ok ${datum}`)
+        nquad.setObjectValue(ov)
 
-                const ag = await txn.mutate(mu);
-                uids.push(ag.getUidsMap().get(datum));
-            }
+        const mu = new dgraph.Mutation()
+        mu.addSet(nquad)
 
-            await txn.commit();
-        } finally {
-            await txn.discard();
-        }
+        const ag = await txn.mutate(mu)
+        uids.push(ag.getUidsMap().get(datum))
+      }
 
-        txn = client.newTxn();
-        const query = `{ me(func: uid(${uids.join(",")})) { name }}`;
-        const res = await txn.query(query);
-        await txn.commit();
+      await txn.commit()
+    } finally {
+      await txn.discard()
+    }
 
-        expect(res.getJson()).toEqual({ me: [{ name: "ok 200" }, { name: "ok 300" }, { name: "ok 400" }] });
-    });
+    txn = client.newTxn()
+    const query = `{ me(func: uid(${uids.join(',')})) { name }}`
+    const res = await txn.query(query)
+    await txn.commit()
 
-    it("should insert vector", async () => {
-        const client = await setup();
-        await setSchema(client, `project_discription_v: float32vector @index(hnsw(exponent: "5", metric: "euclidean")) .`);
+    expect(res.getJson()).toEqual({
+      me: [{ name: 'ok 200' }, { name: 'ok 300' }, { name: 'ok 400' }],
+    })
+  })
 
-        let txn = client.newTxn();
-        try {
-            const nquad = new dgraph.NQuad();
-            nquad.setSubject(`0x1011`);
-            nquad.setPredicate("project_discription_v");
+  it('should insert vector', async () => {
+    const client = await setup()
+    await setSchema(
+      client,
+      `project_discription_v: float32vector @index(hnsw(exponent: "5", metric: "euclidean")) .`,
+    )
 
-            const ov = new dgraph.Value();
-            const vector = new Float32Array([5.1, 5.1, 1.1]);
-            const uint8Array = new Uint8Array(vector.buffer);
-            ov.setVfloat32Val(uint8Array)
-            nquad.setObjectValue(ov);
+    let txn = client.newTxn()
+    try {
+      const nquad = new dgraph.NQuad()
+      nquad.setSubject(`0x1011`)
+      nquad.setPredicate('project_discription_v')
 
-            const mu = new dgraph.Mutation();
-            mu.addSet(nquad);
-            await txn.mutate(mu);
-            await txn.commit();
-        } finally {
-            await txn.discard();
-        }
+      const ov = new dgraph.Value()
+      const vector = new Float32Array([5.1, 5.1, 1.1])
+      const uint8Array = new Uint8Array(vector.buffer)
+      ov.setVfloat32Val(uint8Array)
+      nquad.setObjectValue(ov)
 
-        txn = client.newTxn();
-        const query = `query {  q (func: uid(0x1011)) { 
+      const mu = new dgraph.Mutation()
+      mu.addSet(nquad)
+      await txn.mutate(mu)
+      await txn.commit()
+    } finally {
+      await txn.discard()
+    }
+
+    txn = client.newTxn()
+    const query = `query {  q (func: uid(0x1011)) {
                           uid
                           project_discription_v
   
                          } 
-					} `;
-        const res = await txn.query(query);
-        await txn.commit();
-        expect(res.getJson()).toEqual({
-            q: [
-              {
-                uid: "0x1011",
-                project_discription_v: [5.1, 5.1, 1.1]
-              }
-            ]
-          });    });
-});
+					} `
+    const res = await txn.query(query)
+    await txn.commit()
+    expect(res.getJson()).toEqual({
+      q: [
+        {
+          uid: '0x1011',
+          project_discription_v: [5.1, 5.1, 1.1],
+        },
+      ],
+    })
+  })
+})
